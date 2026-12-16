@@ -8,7 +8,7 @@ import java.sql.Statement;
  * Initializes the SQLite database schema for the Human Resource Information System (HRIS).
  *
  * <p>
- * Based on the current Person and Personnel classes.
+ * Based on the current Person and Personnel classes, plus the Attendance class.
  * </p>
  *
  * @author CSCC 20 class of 2026-2027
@@ -78,25 +78,49 @@ public class DatabaseInitializer {
             );
         """;
 
-        // Indexes for frequently queried columns
-        String createIndexes = """
-            CREATE INDEX IF NOT EXISTS idx_personnel_employee_number ON personnel(employee_number);
-            CREATE INDEX IF NOT EXISTS idx_personnel_department ON personnel(department);
-            CREATE INDEX IF NOT EXISTS idx_personnel_last_name ON personnel(last_name);
+        // SQL statement to create the attendance table (one row per employee per day)
+        String createAttendanceTable = """
+            CREATE TABLE IF NOT EXISTS attendance (
+                -- Primary Key
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                -- Link to personnel.employee_number
+                employee_number TEXT NOT NULL
+                    REFERENCES personnel(employee_number) ON UPDATE CASCADE,
+
+                -- Date as yyyy-MM-dd, times as HH:mm (24-hour)
+                work_date TEXT NOT NULL,
+                time_in TEXT,
+                time_out TEXT,
+
+                -- Only one attendance record per employee per day
+                UNIQUE (employee_number, work_date)
+            );
         """;
+
+        // Indexes for frequently queried columns
+        String[] createIndexes = {
+            "CREATE INDEX IF NOT EXISTS idx_personnel_employee_number ON personnel(employee_number)",
+            "CREATE INDEX IF NOT EXISTS idx_personnel_department ON personnel(department)",
+            "CREATE INDEX IF NOT EXISTS idx_personnel_last_name ON personnel(last_name)",
+            "CREATE INDEX IF NOT EXISTS idx_attendance_work_date ON attendance(work_date)"
+        };
 
         try (
                 // Connection conn = DatabaseConnection.getConnection();
                 Statement stmt = conn.createStatement()
             ) {
 
-                // Execute table creation
+                // Execute table creation (personnel first: attendance refers to it)
                 stmt.execute(createPersonnelTable);
+                stmt.execute(createAttendanceTable);
 
-                // Execute indexes creation
-                stmt.execute(createIndexes);
+                // Execute indexes creation, one statement at a time
+                for (String index : createIndexes) {
+                    stmt.execute(index);
+                }
 
-                System.out.println("Database initialization successful: 'personnel' table and indexes verified.");
+                System.out.println("Database initialization successful: 'personnel' and 'attendance' tables and indexes verified.");
             }
     }
 
@@ -107,7 +131,9 @@ public class DatabaseInitializer {
      */
     public static void resetDatabase(Connection conn) throws SQLException {
 
+        // attendance first, because it refers to personnel
         String[] tables = {
+            "attendance",
             "personnel"
         };
 

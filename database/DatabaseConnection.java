@@ -3,9 +3,10 @@ package database;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
 
 /**
- * 
+ * Provides connections to the HRIS SQLite database.
  */
 public class DatabaseConnection {
 
@@ -13,6 +14,13 @@ public class DatabaseConnection {
 
     public static Connection getConnection() throws SQLException {
 
-        return DriverManager.getConnection(URL);
+        Connection conn = DriverManager.getConnection(URL);
+
+        // SQLite ignores foreign keys unless this is switched on for each connection
+        try (Statement stmt = conn.createStatement()) {
+            stmt.execute("PRAGMA foreign_keys = ON");
+        }
+
+        return conn;
     }
 }
